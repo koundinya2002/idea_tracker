@@ -25,6 +25,6 @@ class RegistrationView(APIView):
         except Exception as e:
             return Response(
                 {
-                    "error": f"memeber registration failed"
+                    "error": "memeber registration failed"
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
