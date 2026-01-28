@@ -4,7 +4,7 @@ from rest_framework import status
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from .models import Action
-from .serializers import ActionSerializer
+from .serializers import ActionSerializer, ActionStatusSerializer
 from ideas.models import Idea
 from django.http import Http404
 
@@ -49,7 +49,13 @@ class TaskView(APIView):
                         "error": "no project-task combination found."
                     }, status=status.HTTP_400_BAD_REQUEST
                 )
-            action_serializer = ActionSerializer(actionable, data=request.data, partial=True)
+            data = [x for x in request.data.keys()]
+            if (len(data) == 1)  and (data[0]) == 'status':
+                print("using ActionStatusSerializer")
+                action_serializer = ActionStatusSerializer(actionable, data=request.data)
+            else:
+                print("using ActionSerializer")
+                action_serializer = ActionSerializer(actionable, data=request.data, partial=True)
             if action_serializer.is_valid():
                 action_serializer.save()
                 return Response(
@@ -59,7 +65,8 @@ class TaskView(APIView):
                 )
             return Response(
                 {
-                    "error": f"{action_serializer.errors}"
+                    "error": f"errors"
+                    # "error": f"{action_serializer.errors}"
                 }, status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as e:
