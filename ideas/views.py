@@ -6,6 +6,8 @@ from .serializers import IdeaSerializer
 from .models import Idea
 from django.shortcuts import get_object_or_404
 from django.http import Http404
+from actionables.models import Action
+from actionables.serializers import ActionSerializer
 
 
 class HomeView(APIView):
@@ -51,6 +53,7 @@ class HomeView(APIView):
 
 
 class IdeaView(APIView):
+    permission_classes = [IsAuthenticated]
     def get(self, request, id):
         try:
             record = get_object_or_404(Idea, id=id)
@@ -58,13 +61,17 @@ class IdeaView(APIView):
                 return Response(
                     {
                         "warning": "unauthorized",
-                    }, status=status.HTTP_401_UNAUTHORIZED
+                    }, status=status.HTTP_403_FORBIDDEN
                 )
             record_serializer = IdeaSerializer(record)
+            actionables = Action.objects.filter(project_id=record.id)
+            action_serializer = ActionSerializer(actionables, many=True)
+            data = record_serializer.data
+            data['actionables'] = action_serializer.data
             return Response (
                 {
                     "message": f"{record.title} fetched successful",
-                    "idea": record_serializer.data
+                    "idea": data
                 }, status=status.HTTP_200_OK
             )
         except Http404:
@@ -75,6 +82,44 @@ class IdeaView(APIView):
                     "error": f"failed to retrive project owing to: {e}"
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+    def post(self, request, id):
+        try:
+            idea = get_object_or_404(Idea, id=id)
+            print(idea.title)
+            if idea.owner != request.user:
+                return Response(
+                    {
+                        "warning": "unauthorized"
+                    }, status=status.HTTP_403_FORBIDDEN
+                )
+            actionable_serializer = ActionSerializer(data=request.data)
+            print(actionable_serializer)
+            if actionable_serializer.is_valid():
+                print("actionable is valid")
+                print(idea.id)
+                actionable_serializer.save(author=request.user, project=idea)
+                return Response(
+                    {
+                        "message": "task created successfully"
+                    }, status=status.HTTP_201_CREATED
+                )
+            print("actionable is not valid")
+            return Response(
+                {
+                    "error": actionable_serializer.errors
+                }, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        except Http404:
+            return Response({"error": "Idea not found"}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response(
+                {
+                    "error": f"failed to retrive project owing to: {e}"
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
     def patch(self, request, id):
         try:
             record = get_object_or_404(Idea, id=id)
@@ -82,7 +127,7 @@ class IdeaView(APIView):
                 return Response(
                     {
                         "warning": "unauthorized",
-                    }, status=status.HTTP_401_UNAUTHORIZED
+                    }, status=status.HTTP_403_FORBIDDEN
                 )
             record_serializer = IdeaSerializer(record, data=request.data, partial=True)
             if record_serializer.is_valid():
@@ -114,9 +159,8 @@ class IdeaView(APIView):
                 return Response(
                     {
                         "warning": "unauthorized",
-                    }, status=status.HTTP_401_UNAUTHORIZED
+                    }, status=status.HTTP_403_FORBIDDEN
                 )
-            print("testtesttesttest")
             record.delete()
             return Response(
                 {

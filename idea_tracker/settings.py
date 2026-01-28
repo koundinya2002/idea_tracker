@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'memebers',
     'ideas',
+    'actionables',
 ]
 
 MIDDLEWARE = [
